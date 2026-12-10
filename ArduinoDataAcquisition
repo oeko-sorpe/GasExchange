@@ -1,0 +1,280 @@
+
+/*
+ * Hardware:
+ *  Differential Sensor - Arduino MiniPro or Nano
+ * Version 3
+ * December 2026
+ * RMue r.mueller@oeko-sorpe.de
+ *
+ * Continuous sensor acquisition with 1-second averaging.
+ * Data is transmitted on request from the PC ('$').
+ *
+ * Hardware:
+ * D7  : DHT22 temperature / humidity
+ * A0  : MH-Z14A CO2 analog output
+ * I2C : BH1750 light sensor (GY-30)
+ * I2C : DFRobot oxygen sensor (address 0x74)
+ *
+ * Serial communication:
+ * 9600 baud
+ * Request: '$'
+ * Response: O2,CO2,Temp,Hum,Light
+ * Request: 'V'
+ * Response: Firmware version
+ *
+ * Sensor acquisition:
+ * CO2   : continuous analog sampling
+ * Light : approximately every 150 ms
+ * O2    : approximately every 250 ms
+ * DHT22 : every 2 seconds
+ *
+ * CO2 and light values are averaged over
+ * successive 1-second measurement windows.
+ *
+ * O2 is averaged from the available readings
+ * within each window.
+ * Temperature and humidity use the latest
+ * valid readings.
+ */
+
+#include <Wire.h>
+#include <BH1750_WE.h>
+#include "DHT.h"
+#include "DFRobot_MultiGasSensor.h"
+#include <math.h>
+
+/* ---------- BH1750 light sensor ---------- */
+
+#define BH1750_ADDRESS 0x23
+
+BH1750_WE myBH1750 = BH1750_WE(BH1750_ADDRESS);
+
+/* ---------- DHT22 temperature / humidity ---------- */
+
+#define DHTPIN 7
+#define DHTTYPE DHT22
+
+DHT dht(DHTPIN, DHTTYPE);
+
+/* ---------- Oxygen sensor ---------- */
+
+#define DFR_ADDRESS 0x74
+
+DFRobot_GAS_I2C gas(&Wire, DFR_ADDRESS);
+
+/* ---------- CO2 sensor ---------- */
+
+const unsigned int rangeFactor = 5000;
+
+/* ---------- Timing intervals ---------- */
+
+const unsigned long MEASUREMENT_INTERVAL = 1000;
+const unsigned long CO2_INTERVAL = 10;
+const unsigned long LIGHT_INTERVAL = 150;
+const unsigned long O2_INTERVAL = 250;
+const unsigned long DHT_INTERVAL = 2000;
+
+const char* vers = "3.0";
+/* ---------- Sensor values ---------- */
+
+float O2 = NAN;
+float CO2 = NAN;
+float Temp = NAN;
+float Hum = NAN;
+float Light = NAN;
+
+/* ---------- Averaging variables ---------- */
+
+float co2Sum = 0;
+unsigned long co2Count = 0;
+
+float lightSum = 0;
+unsigned long lightCount = 0;
+
+float o2Sum = 0;
+unsigned long o2Count = 0;
+
+/* ---------- Timing variables ---------- */
+
+unsigned long lastMeasurement = 0;
+unsigned long lastCO2 = 0;
+unsigned long lastLight = 0;
+unsigned long lastO2 = 0;
+unsigned long lastDHT = 0;
+
+/* ---------- Setup ---------- */
+
+void setup()
+{
+    Serial.begin(9600);
+
+    Wire.begin();
+
+    /* Initialize oxygen sensor */
+
+    while (!gas.begin())
+    {
+        delay(1000);
+    }
+
+    gas.changeAcquireMode(gas.PASSIVITY);
+
+    delay(1000);
+
+    gas.setTempCompensation(gas.OFF);
+
+    /* Initialize BH1750 */
+
+    if (!myBH1750.init())
+    {
+        // BH1750 initialization failed.
+        // Light measurements remain invalid.
+    }
+
+    /* Initialize DHT22 */
+
+    dht.begin();
+
+    unsigned long now = millis();
+
+    lastMeasurement = now;
+    lastCO2 = now;
+    lastLight = now;
+    lastO2 = now;
+    lastDHT = now;
+}
+
+/* ---------- Main loop ---------- */
+
+void loop()
+{
+    unsigned long now = millis();
+
+    /* ----- CO2 acquisition ----- */
+
+    if (now - lastCO2 >= CO2_INTERVAL)
+    {
+        lastCO2 = now;
+
+        float voltage = analogRead(A0) / 1023.0 * 5.0;
+
+        float co2Value =
+            ((voltage - 0.4) / 1.6) * rangeFactor;
+
+        co2Sum += co2Value;
+        co2Count++;
+    }
+
+    /* ----- Light acquisition ----- */
+
+    if (now - lastLight >= LIGHT_INTERVAL)
+    {
+        lastLight = now;
+
+        float lightValue = myBH1750.getLux();
+
+        if (!isnan(lightValue) && lightValue >= 0)
+        {
+            lightSum += lightValue;
+            lightCount++;
+        }
+    }
+
+    /* ----- Oxygen acquisition ----- */
+
+    if (now - lastO2 >= O2_INTERVAL)
+    {
+        lastO2 = now;
+
+        float o2Value = gas.readGasConcentrationPPM();
+
+        if (!isnan(o2Value))
+        {
+            o2Sum += o2Value;
+            o2Count++;
+        }
+    }
+
+    /* ----- Temperature / humidity ----- */
+
+    if (now - lastDHT >= DHT_INTERVAL)
+    {
+        lastDHT = now;
+
+        float newTemp = dht.readTemperature();
+        float newHum = dht.readHumidity();
+
+        if (!isnan(newTemp))
+        {
+            Temp = newTemp;
+        }
+
+        if (!isnan(newHum))
+        {
+            Hum = newHum;
+        }
+    }
+
+    /* ----- Calculate 1-second averages ----- */
+
+    if (now - lastMeasurement >= MEASUREMENT_INTERVAL)
+    {
+        lastMeasurement += MEASUREMENT_INTERVAL;
+
+        if (co2Count > 0)
+        {
+            CO2 = co2Sum / co2Count;
+        }
+
+        if (lightCount > 0)
+        {
+            Light = lightSum / lightCount;
+        }
+
+        if (o2Count > 0)
+        {
+            O2 = o2Sum / o2Count;
+        }
+
+        /* Reset averaging variables */
+
+        co2Sum = 0;
+        co2Count = 0;
+
+        lightSum = 0;
+        lightCount = 0;
+
+        o2Sum = 0;
+        o2Count = 0;
+    }
+
+    /* ----- Serial communication with PC ----- */
+
+    while (Serial.available() > 0)
+    {
+        char receivedByte = Serial.read();
+
+        if (receivedByte == '$')
+        {
+            Serial.print(O2, 2);
+            Serial.print(',');
+
+            Serial.print(CO2, 2);
+            Serial.print(',');
+
+            Serial.print(Temp, 2);
+            Serial.print(',');
+
+            Serial.print(Hum, 2);
+            Serial.print(',');
+
+            Serial.println(Light, 2);
+        }
+        if (receivedByte == 'V') {
+  Serial.print("Firmware Version: ");
+  Serial.print(vers);
+  Serial.println(" (oeko-sorpe.de)");
+}
+
+    }
+}
