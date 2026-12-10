@@ -1,0 +1,1 @@
+Sensors for Light, O2, CO2, temperature and humidity are housed together with a little fan in a small case inside n airtight transparent container, where the fotosynthesis or respiratory experiment is placed. Via an USB connection a computer records (as csv file)  and displays the data from the Arduino via a Python program.
