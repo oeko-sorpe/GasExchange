@@ -1,0 +1,10 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=Gas Exchange Sensor
+Comment=Gas Exchange Measurement Program
+Exec=python3 /opt/gasexchange/gasexchange.py
+Path=/opt/gasexchange
+Icon=applications-science
+Terminal=false
+Categories=Science;
