@@ -1,11 +1,11 @@
 
 /*
  * Hardware:
- *  Differential Sensor - Arduino MiniPro or Nano
+ * Arduino MiniPro or Nano
  * Version 3
  * December 2026
  * RMue r.mueller@oeko-sorpe.de
- *
+ * License: GPLv3 (https://www.gnu.org/licenses/gpl-3.0.html.en)
  * Continuous sensor acquisition with 1-second averaging.
  * Data is transmitted on request from the PC ('$').
  *
