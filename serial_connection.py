@@ -1,7 +1,7 @@
 
 """
 Serial connection module
-Differential Sensor - MiniPro
+Arduino ProMini or Nano
 
 Windows and Linux compatible.
 9600 baud, 8N1.
@@ -12,6 +12,8 @@ Commands:
 
 Measurement format:
     O2,CO2,Temp,Hum,Light
+License: GPLv3 (https://www.gnu.org/licenses/gpl-3.0.html.en)
+    
 """
 
 import serial
