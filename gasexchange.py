@@ -1,6 +1,9 @@
 """
 gasexchange.py
-V 0.6
+V. 0.6
+License: GPLv3 (https://www.gnu.org/licenses/gpl-3.0.html.en)
+r.mueller@oeko-sorpe.de
+16. dec. 2026
 """
 import tkinter as tk
 from tkinter import ttk, messagebox
