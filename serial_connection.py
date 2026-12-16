@@ -13,6 +13,8 @@ Commands:
 Measurement format:
     O2,CO2,Temp,Hum,Light
 License: GPLv3 (https://www.gnu.org/licenses/gpl-3.0.html.en)
+r.mueller@oeko-sorpe.de
+16. dec. 2026
     
 """
 
