@@ -2,6 +2,10 @@
 gasexchange.py
 V 0.7
 Fenstergröße abhängig vom Desktop
+License: GPLv3 (https://www.gnu.org/licenses/gpl-3.0.html.en)
+r.mueller@oeko-sorpe.de
+18. dec. 2026
+
 """
 import tkinter as tk
 from tkinter import ttk, messagebox
