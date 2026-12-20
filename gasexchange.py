@@ -91,7 +91,7 @@ class GasExchangeApp:
         screen_height = self.root.winfo_screenheight()
 
         window_width = max(800, min(1920, int(screen_width * 0.7)))
-        window_height = max(600, min(1050, int(screen_height * 0.8)))
+        window_height = max(600, min(1050, int(screen_height)))
 
         self.root.geometry(f"{window_width}x{window_height}")
         self.root.minsize(800, 600)  
